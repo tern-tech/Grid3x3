@@ -37,6 +37,9 @@ public class MainActivity extends Activity {
     private final TextView[] labels = new TextView[9];
     private LinearLayout root;
     private TextView pageText;
+    private TextView softLeft;
+    private TextView softCenter;
+    private TextView softRight;
     private int page = 0;
     private int pinnedCount = 0;
 
@@ -46,6 +49,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        getWindow().getDecorView().setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
 
         // Main screen container
         root = new LinearLayout(this);
@@ -102,12 +107,56 @@ public class MainActivity extends Activity {
             labels[i] = tv;
         }
 
-        // Bottom Page Indicator Bar (centered so the house icon hugs the text)
+        // Compact Home / Page Indicator right above the Softkey Bar
         pageText = new TextView(this);
         pageText.setTextColor(Color.LTGRAY);
         pageText.setTextSize(12);
         pageText.setGravity(Gravity.CENTER);
+        pageText.setPadding(0, 2, 0, 4);
         root.addView(pageText, new LinearLayout.LayoutParams(-2, -2));
+
+        // 3-Slot Softkey Bar (Left: Prev | Center: SELECT | Right: Next)
+        LinearLayout softBar = new LinearLayout(this);
+        softBar.setOrientation(LinearLayout.HORIZONTAL);
+        softBar.setBackgroundColor(Color.parseColor("#1E1E1E"));
+        softBar.setPadding(6, 4, 6, 4);
+
+        softLeft = new TextView(this);
+        softLeft.setText("◀ Prev");
+        softLeft.setTextColor(Color.parseColor("#66CCFF"));
+        softLeft.setTextSize(12);
+        softLeft.setGravity(Gravity.START);
+        softLeft.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                page = (page - 1 + totalPages()) % totalPages();
+                render();
+            }
+        });
+        softBar.addView(softLeft, new LinearLayout.LayoutParams(0, -2, 1f));
+
+        softCenter = new TextView(this);
+        softCenter.setText("SELECT");
+        softCenter.setTextColor(Color.WHITE);
+        softCenter.setTextSize(12);
+        softCenter.setGravity(Gravity.CENTER);
+        softBar.addView(softCenter, new LinearLayout.LayoutParams(0, -2, 1f));
+
+        softRight = new TextView(this);
+        softRight.setText("Next ▶");
+        softRight.setTextColor(Color.parseColor("#66CCFF"));
+        softRight.setTextSize(12);
+        softRight.setGravity(Gravity.END);
+        softRight.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                page = (page + 1) % totalPages();
+                render();
+            }
+        });
+        softBar.addView(softRight, new LinearLayout.LayoutParams(0, -2, 1f));
+
+        root.addView(softBar, new LinearLayout.LayoutParams(-1, -2));
 
         setContentView(root);
         reloadApps();
@@ -228,9 +277,6 @@ public class MainActivity extends Activity {
             root.setBackgroundColor(Color.BLACK);
         }
 
-        // Show or hide bottom bar
-        pageText.setVisibility(showPageBar ? View.VISIBLE : View.GONE);
-
         // Update all 9 grid slots
         PackageManager pm = getPackageManager();
         int start = page * 9;
@@ -258,16 +304,17 @@ public class MainActivity extends Activity {
             }
         }
 
-        // Bottom Bar Text & Home Vector Icon (ic_home)
+        // Bottom Page Indicator & Home Vector Icon (ic_home)
+        pageText.setVisibility(showPageBar ? View.VISIBLE : View.GONE);
         if (pinnedCount > 0 && page == 0) {
             pageText.setTextColor(Color.parseColor("#66CCFF"));
             pageText.setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_home, 0, 0, 0);
             pageText.setCompoundDrawablePadding(dp(4));
-            pageText.setText("*  Home 1/" + totalPages() + " [0:Set]  #");
+            pageText.setText("Home 1/" + totalPages() + "  [0:Set]");
         } else {
             pageText.setTextColor(Color.LTGRAY);
             pageText.setCompoundDrawablesWithIntrinsicBounds(0, 0, 0, 0);
-            pageText.setText("*  Apps " + (page + 1) + "/" + totalPages() + " [0:Set]  #");
+            pageText.setText("Apps " + (page + 1) + "/" + totalPages() + "  [0:Set]");
         }
     }
 

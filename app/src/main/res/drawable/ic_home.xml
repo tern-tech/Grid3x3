@@ -1,18 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-
-    <!-- #CC525C Background -->
-    <path
-        android:fillColor="#CC525C"
-        android:pathData="M0,0h108v108h-108z" />
-
-    <!-- Cyan House Silhouette (#66CCFF) -->
+    android:width="14dp"
+    android:height="14dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
     <path
         android:fillColor="#66CCFF"
-        android:pathData="M47,84 v-20 h14 v20 h17.5 v-28 h10.5 L54,24.5 L19,56 h10.5 v28 z" />
-
+        android:pathData="M10,20v-6h4v6h5v-8h3L12,3 2,12h3v8z" />
 </vector>
