@@ -2,7 +2,7 @@
 
 A lightweight, zero-dependency 3×3 D-pad & keypad launcher built specifically for non-touchscreen Android flip phones (tested on the **Kyocera DuraXE Epic E4830**).
 
-![Grid3x3 Screenshot](screenshots/home.png)
+![Grid3x3 Screenshot](screenshots/screenshot.png)
 
 ## Features
 - **3×3 Grid Layout:** Crisp app icons with numbered labels (`1`–`9`) designed for small 240×320 screens.
