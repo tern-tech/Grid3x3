@@ -2,14 +2,12 @@ package io.github.tern_tech.grid3x3;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.Color;
 import android.os.Bundle;
-import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
@@ -20,12 +18,10 @@ import android.widget.Toast;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
+import java.util.function.IntConsumer;
 
 public class SettingsActivity extends Activity {
     public static final String PREFS_NAME = "grid3x3_prefs";
@@ -39,11 +35,11 @@ public class SettingsActivity extends Activity {
     public static final String KEY_WALLPAPER = "show_wallpaper";
 
     private SharedPreferences prefs;
-    private LinearLayout listContainer;
+    private LinearLayout list;
 
     @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
         prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
 
         LinearLayout root = new LinearLayout(this);
@@ -51,23 +47,17 @@ public class SettingsActivity extends Activity {
         root.setBackgroundColor(Color.BLACK);
         root.setPadding(8, 8, 8, 8);
 
-        TextView header = new TextView(this);
-        header.setText("Grid3x3 Settings");
-        header.setTextColor(Color.parseColor("#66CCFF"));
-        header.setTextSize(16);
+        TextView header = text("Grid3x3 Settings", Color.parseColor("#66CCFF"), 16);
         header.setPadding(4, 4, 4, 8);
         root.addView(header);
 
         ScrollView scroll = new ScrollView(this);
-        listContainer = new LinearLayout(this);
-        listContainer.setOrientation(LinearLayout.VERTICAL);
-        scroll.addView(listContainer);
+        list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        scroll.addView(list);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
 
-        TextView footer = new TextView(this);
-        footer.setText("1-9 / OK: Select   Back: Save");
-        footer.setTextColor(Color.LTGRAY);
-        footer.setTextSize(12);
+        TextView footer = text("1-9 / OK: Select   Back: Save", Color.LTGRAY, 12);
         footer.setGravity(Gravity.CENTER);
         footer.setPadding(0, 6, 0, 0);
         root.addView(footer);
@@ -77,298 +67,140 @@ public class SettingsActivity extends Activity {
     }
 
     private void buildMenu() {
-        int focusedIndex = getFocusedIndex();
-        listContainer.removeAllViews();
+        int focused = Math.max(0, list.indexOfChild(list.getFocusedChild()));
+        list.removeAllViews();
 
-        List<String> pinned = getPinnedList();
-        Set<String> hidden = getHiddenSet();
-
-        addSettingRow("1. Pinned Apps", pinned.size() + " pinned", new Runnable() {
-            @Override
-            public void run() {
-                openPinManager();
-            }
-        });
-
-        addSettingRow("2. Hidden Apps", hidden.size() + " hidden", new Runnable() {
-            @Override
-            public void run() {
-                openHideManager();
-            }
-        });
-
-        final int iconSize = prefs.getInt(KEY_ICON_SIZE, 52);
-        addSettingRow("3. Icon Size", iconSize + " dp", new Runnable() {
-            @Override
-            public void run() {
-                int next = (iconSize == 42) ? 48 : (iconSize == 48) ? 52 : (iconSize == 52) ? 58 : 42;
-                prefs.edit().putInt(KEY_ICON_SIZE, next).apply();
-                buildMenu();
-            }
-        });
-
-        final int labelSize = prefs.getInt(KEY_LABEL_SIZE, 13);
-        String labelVal = (labelSize == 0) ? "OFF" : labelSize + " sp";
-        addSettingRow("4. Label Size", labelVal, new Runnable() {
-            @Override
-            public void run() {
-                int next = (labelSize == 13) ? 15 : (labelSize == 15) ? 0 : (labelSize == 0) ? 11 : 13;
-                prefs.edit().putInt(KEY_LABEL_SIZE, next).apply();
-                buildMenu();
-            }
-        });
-
-        final boolean showNums = prefs.getBoolean(KEY_SHOW_NUMBERS, true);
-        addSettingRow("5. Slot Numbers", showNums ? "ON" : "OFF", new Runnable() {
-            @Override
-            public void run() {
-                prefs.edit().putBoolean(KEY_SHOW_NUMBERS, !showNums).apply();
-                buildMenu();
-            }
-        });
-
-        final int edgeMode = prefs.getInt(KEY_EDGE_MODE, 0);
-        String edgeVal = (edgeMode == 0) ? "Wrap Pages" : (edgeMode == 1) ? "Wrap Rows" : "Stop";
-        addSettingRow("6. Edge Wrap", edgeVal, new Runnable() {
-            @Override
-            public void run() {
-                int next = (edgeMode + 1) % 3;
-                prefs.edit().putInt(KEY_EDGE_MODE, next).apply();
-                buildMenu();
-            }
-        });
-
-        final boolean showBar = prefs.getBoolean(KEY_SHOW_PAGE_BAR, true);
-        addSettingRow("7. Page Bar", showBar ? "ON" : "OFF", new Runnable() {
-            @Override
-            public void run() {
-                prefs.edit().putBoolean(KEY_SHOW_PAGE_BAR, !showBar).apply();
-                buildMenu();
-            }
-        });
-
-        final boolean wallpaper = prefs.getBoolean(KEY_WALLPAPER, false);
-        addSettingRow("8. Background", wallpaper ? "Wallpaper" : "Pure Black", new Runnable() {
-            @Override
-            public void run() {
-                prefs.edit().putBoolean(KEY_WALLPAPER, !wallpaper).apply();
-                buildMenu();
-            }
-        });
-
-        addSettingRow("9. Reset Defaults", "Reset", new Runnable() {
-            @Override
-            public void run() {
-                prefs.edit().clear().apply();
-                Toast.makeText(SettingsActivity.this, "Defaults restored", Toast.LENGTH_SHORT).show();
-                buildMenu();
-            }
-        });
-
-        if (listContainer.getChildCount() > 0) {
-            int target = Math.min(Math.max(0, focusedIndex), listContainer.getChildCount() - 1);
-            listContainer.getChildAt(target).requestFocus();
-        }
-    }
-    private void addSettingRow(String title, String value, final Runnable onSelect) {
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setFocusable(true);
-        row.setBackgroundResource(R.drawable.focus_bg);
-        row.setPadding(10, 10, 10, 10);
-
-        TextView tvTitle = new TextView(this);
-        tvTitle.setText(title);
-        tvTitle.setTextColor(Color.WHITE);
-        tvTitle.setTextSize(14);
-        row.addView(tvTitle, new LinearLayout.LayoutParams(0, -2, 1f));
-
-        TextView tvValue = new TextView(this);
-        tvValue.setText(value);
-        tvValue.setTextColor(Color.parseColor("#66CCFF"));
-        tvValue.setTextSize(13);
-        row.addView(tvValue);
-
-        row.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                onSelect.run();
-            }
-        });
-
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.setMargins(0, 3, 0, 3);
-        listContainer.addView(row, lp);
-    }
-
-    private List<ResolveInfo> getAllLaunchableApps() {
-        final PackageManager pm = getPackageManager();
-        Intent q = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
-        List<ResolveInfo> list = new ArrayList<>();
-        for (ResolveInfo ri : pm.queryIntentActivities(q, 0)) {
-            if (!getPackageName().equals(ri.activityInfo.packageName)) {
-                list.add(ri);
-            }
-        }
-        Collections.sort(list, new Comparator<ResolveInfo>() {
-            @Override
-            public int compare(ResolveInfo a, ResolveInfo c) {
-                return a.loadLabel(pm).toString().compareToIgnoreCase(c.loadLabel(pm).toString());
-            }
-        });
-        return list;
-    }
-
-    private String componentKey(ResolveInfo ri) {
-        return ri.activityInfo.packageName + "/" + ri.activityInfo.name;
-    }
-
-    private List<String> getPinnedList() {
-        List<String> list = new ArrayList<>();
-        String raw = prefs.getString(KEY_PINNED, "");
-        if (!raw.isEmpty()) {
-            for (String s : raw.split(",")) {
-                if (!s.trim().isEmpty()) list.add(s.trim());
-            }
-        }
-        return list;
-    }
-
-    private void savePinnedList(List<String> list) {
-        prefs.edit().putString(KEY_PINNED, TextUtils.join(",", list)).apply();
-    }
-
-    private Set<String> getHiddenSet() {
-        Set<String> saved = prefs.getStringSet(KEY_HIDDEN, null);
-        return saved == null ? new HashSet<String>() : new HashSet<>(saved);
-    }
-
-    private void saveHiddenSet(Set<String> set) {
-        prefs.edit().putStringSet(KEY_HIDDEN, new HashSet<>(set)).apply();
-    }
-
-    private void openPinManager() {
-        final PackageManager pm = getPackageManager();
-        List<ResolveInfo> all = getAllLaunchableApps();
-        final List<String> pinned = getPinnedList();
-
-        Map<String, ResolveInfo> byKey = new HashMap<>();
-        for (ResolveInfo ri : all) byKey.put(componentKey(ri), ri);
-
-        final List<String> orderedKeys = new ArrayList<>();
-        List<String> displayItems = new ArrayList<>();
-
-        for (int i = 0; i < pinned.size(); i++) {
-            String k = pinned.get(i);
-            ResolveInfo ri = byKey.get(k);
-            if (ri != null) {
-                orderedKeys.add(k);
-                displayItems.add("[#" + (i + 1) + "] " + ri.loadLabel(pm));
-            }
-        }
-        for (ResolveInfo ri : all) {
-            String k = componentKey(ri);
-            if (!pinned.contains(k)) {
-                orderedKeys.add(k);
-                displayItems.add(ri.loadLabel(pm).toString());
-            }
+        int pinned = 0;
+        for (String s : prefs.getString(KEY_PINNED, "").split(",")) {
+            if (!s.isEmpty()) pinned++;
         }
 
-        final String[] items = displayItems.toArray(new String[0]);
+        row("1. Pinned Apps", pinned + " pinned", () -> Toast.makeText(this,
+                "Hold OK on an app to move it", Toast.LENGTH_LONG).show());
+        row("2. Hidden Apps", getHiddenSet().size() + " hidden", this::openHideManager);
+        intRow("3. Icon Size", KEY_ICON_SIZE, 52,
+                new int[]{42, 48, 52, 58},
+                new String[]{"42 dp", "48 dp", "52 dp", "58 dp"});
+        intRow("4. Label Size", KEY_LABEL_SIZE, 13,
+                new int[]{11, 13, 15, 0},
+                new String[]{"11 sp", "13 sp", "15 sp", "OFF"});
+        boolRow("5. Slot Numbers", KEY_SHOW_NUMBERS, true, "ON", "OFF");
+        intRow("6. Edge Wrap", KEY_EDGE_MODE, 0,
+                new int[]{0, 1, 2},
+                new String[]{"Wrap Pages", "Wrap Rows", "Stop"});
+        boolRow("7. Page Bar", KEY_SHOW_PAGE_BAR, true, "ON", "OFF");
+        boolRow("8. Background", KEY_WALLPAPER, false, "Wallpaper", "Pure Black");
+        row("9. Reset Defaults", "Reset", () -> {
+            prefs.edit().clear().apply();
+            Toast.makeText(this, "Defaults restored", Toast.LENGTH_SHORT).show();
+            buildMenu();
+        });
+
+        list.getChildAt(Math.min(focused, list.getChildCount() - 1)).requestFocus();
+    }
+
+    // ---------- Rows and pick-lists ----------
+    private void intRow(String title, String key, int def, int[] values, String[] names) {
+        int now = 0;
+        int saved = prefs.getInt(key, def);
+        for (int i = 0; i < values.length; i++) {
+            if (values[i] == saved) now = i;
+        }
+        final int current = now;
+        row(title, names[current], () -> choose(title, names, current,
+                i -> prefs.edit().putInt(key, values[i]).apply()));
+    }
+
+    private void boolRow(String title, String key, boolean def, String on, String off) {
+        int current = prefs.getBoolean(key, def) ? 0 : 1;
+        String[] names = {on, off};
+        row(title, names[current], () -> choose(title, names, current,
+                i -> prefs.edit().putBoolean(key, i == 0).apply()));
+    }
+
+    private void choose(String title, String[] names, int current, IntConsumer save) {
         new AlertDialog.Builder(this)
-                .setTitle("Pin / Reorder Apps")
-                .setItems(items, new DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(DialogInterface dialog, int which) {
-                        final String chosenKey = orderedKeys.get(which);
-                        if (!pinned.contains(chosenKey)) {
-                            pinned.add(chosenKey);
-                            savePinnedList(pinned);
-                            buildMenu();
-                            openPinManager();
-                        } else {
-                            String[] actions = new String[]{"Move Earlier", "Move Later", "Unpin"};
-                            new AlertDialog.Builder(SettingsActivity.this)
-                                    .setTitle(items[which])
-                                    .setItems(actions, new DialogInterface.OnClickListener() {
-                                        @Override
-                                        public void onClick(DialogInterface d, int act) {
-                                            int idx = pinned.indexOf(chosenKey);
-                                            if (act == 0 && idx > 0) {
-                                                Collections.swap(pinned, idx, idx - 1);
-                                            } else if (act == 1 && idx >= 0 && idx < pinned.size() - 1) {
-                                                Collections.swap(pinned, idx, idx + 1);
-                                            } else if (act == 2) {
-                                                pinned.remove(chosenKey);
-                                            }
-                                            savePinnedList(pinned);
-                                            buildMenu();
-                                            openPinManager();
-                                        }
-                                    })
-                                    .show();
-                        }
-                    }
+                .setTitle(title.substring(3))
+                .setSingleChoiceItems(names, current, (d, i) -> {
+                    save.accept(i);
+                    d.dismiss();
+                    buildMenu();
                 })
-                .setNegativeButton("Done", null)
                 .show();
     }
 
-    private void openHideManager() {
-        final PackageManager pm = getPackageManager();
-        final List<ResolveInfo> all = getAllLaunchableApps();
-        final Set<String> hidden = getHiddenSet();
+    private TextView text(String s, int color, int sp) {
+        TextView t = new TextView(this);
+        t.setText(s);
+        t.setTextColor(color);
+        t.setTextSize(sp);
+        return t;
+    }
 
-        String[] labels = new String[all.size()];
+    private void row(String title, String value, Runnable action) {
+        LinearLayout row = new LinearLayout(this);
+        row.setFocusable(true);
+        row.setBackgroundResource(R.drawable.focus_bg);
+        row.setPadding(10, 10, 10, 10);
+        row.addView(text(title, Color.WHITE, 14), new LinearLayout.LayoutParams(0, -2, 1f));
+        row.addView(text(value, Color.parseColor("#66CCFF"), 13));
+        row.setOnClickListener(v -> action.run());
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.setMargins(0, 3, 0, 3);
+        list.addView(row, lp);
+    }
+
+    // ---------- Hidden apps ----------
+    private Set<String> getHiddenSet() {
+        return new HashSet<>(prefs.getStringSet(KEY_HIDDEN, new HashSet<String>()));
+    }
+
+    private String key(ResolveInfo ri) {
+        return ri.activityInfo.packageName + "/" + ri.activityInfo.name;
+    }
+
+    private void openHideManager() {
+        PackageManager pm = getPackageManager();
+        Set<String> hidden = getHiddenSet();
+        Intent q = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+        List<ResolveInfo> all = new ArrayList<>();
+        for (ResolveInfo ri : pm.queryIntentActivities(q, 0)) {
+            if (!getPackageName().equals(ri.activityInfo.packageName)) all.add(ri);
+        }
+        // Alphabetical, with hidden apps first
+        Collections.sort(all, (a, b) -> a.loadLabel(pm).toString()
+                .compareToIgnoreCase(b.loadLabel(pm).toString()));
+        Collections.sort(all, (a, b) ->
+                Boolean.compare(hidden.contains(key(b)), hidden.contains(key(a))));
+
+        String[] names = new String[all.size()];
         boolean[] checked = new boolean[all.size()];
         for (int i = 0; i < all.size(); i++) {
-            ResolveInfo ri = all.get(i);
-            labels[i] = ri.loadLabel(pm).toString();
-            checked[i] = hidden.contains(componentKey(ri));
+            names[i] = all.get(i).loadLabel(pm).toString();
+            checked[i] = hidden.contains(key(all.get(i)));
         }
-
         new AlertDialog.Builder(this)
                 .setTitle("Check Apps to Hide")
-                .setMultiChoiceItems(labels, checked, new DialogInterface.OnMultiChoiceClickListener() {
-                    @Override
-                    public void onClick(DialogInterface dialog, int which, boolean isChecked) {
-                        String k = componentKey(all.get(which));
-                        if (isChecked) {
-                            hidden.add(k);
-                        } else {
-                            hidden.remove(k);
-                        }
-                        saveHiddenSet(hidden);
-                        buildMenu();
-                    }
+                .setMultiChoiceItems(names, checked, (d, i, isChecked) -> {
+                    if (isChecked) hidden.add(key(all.get(i)));
+                    else hidden.remove(key(all.get(i)));
+                    prefs.edit().putStringSet(KEY_HIDDEN, new HashSet<>(hidden)).apply();
+                    buildMenu();
                 })
                 .setPositiveButton("Done", null)
                 .show();
     }
 
-    private int getFocusedIndex() {
-        View focused = getCurrentFocus();
-        for (int i = 0; i < listContainer.getChildCount(); i++) {
-            if (listContainer.getChildAt(i) == focused) return i;
-        }
-        return 0;
-    }
-
+    // ---------- Keys ----------
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
-        if (e.getAction() == KeyEvent.ACTION_DOWN) {
-            int code = e.getKeyCode();
-            int idx = -1;
-            if (code >= KeyEvent.KEYCODE_1 && code <= KeyEvent.KEYCODE_9) {
-                idx = code - KeyEvent.KEYCODE_1;
-            } else if (code >= KeyEvent.KEYCODE_NUMPAD_1 && code <= KeyEvent.KEYCODE_NUMPAD_9) {
-                idx = code - KeyEvent.KEYCODE_NUMPAD_1;
+        int n = e.getKeyCode() - KeyEvent.KEYCODE_1;
+        if (n >= 0 && n < list.getChildCount()) {
+            if (e.getAction() == KeyEvent.ACTION_UP) {
+                list.getChildAt(n).requestFocus();
+                list.getChildAt(n).performClick();
             }
-            if (idx >= 0 && idx < listContainer.getChildCount()) {
-                listContainer.getChildAt(idx).requestFocus();
-                listContainer.getChildAt(idx).performClick();
-                return true;
-            }
+            return true;
         }
         return super.dispatchKeyEvent(e);
     }
